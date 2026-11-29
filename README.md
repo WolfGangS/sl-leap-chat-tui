@@ -66,7 +66,11 @@ the plugin can't also draw a UI there. sl-leap-chat-tui is therefore split in tw
 sl-leap-chat-tui runs on **Linux, macOS and Windows** (Windows 10 version 1803 or
 later, which added the Unix domain sockets the bridge and TUI use).
 
-1. Build sl-leap-chat-tui (or cross-compile with `GOOS`/`GOARCH`, e.g.
+1. Download the archive for your platform from the
+   [releases page](https://github.com/WolfGangS/sl-leap-chat-tui/releases)
+   and unpack it (Linux and macOS: `.tar.gz`; Windows: `.zip`; check it
+   against `SHA256SUMS` if you like). `sl-leap-chat-tui version` prints the
+   version. Or build it yourself (or cross-compile with `GOOS`/`GOARCH`, e.g.
    `GOOS=windows GOARCH=amd64 go build -o sl-leap-chat-tui.exe ./cmd/sl-leap-chat-tui`):
 
    ```sh
@@ -556,6 +560,22 @@ go test ./...                  # tests
 `internal/bridge` has an end-to-end test where a fake viewer speaks real LEAP
 framing to the bridge and a real TUI client connects over the socket.
 
+### CI and releases
+
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) checks formatting,
+vets, builds and runs the tests on Linux (with the race detector), macOS and
+Windows for every push and pull request. Pushing a version tag such as
+`v1.2.3` also publishes a GitHub release, once the tests pass everywhere.
+The release has archives for Linux, macOS and Windows on x64 and ARM64,
+plus `SHA256SUMS`:
+
+```sh
+git tag v1.2.3 && git push origin v1.2.3
+```
+
+[`scripts/build-release.sh`](scripts/build-release.sh) builds the same
+archives locally: `scripts/build-release.sh v1.2.3 dist`.
+
 Platform-specific code is small: the default socket path
 (`internal/ipc/socket_*.go`), socket file handling
 (`internal/bridge/socket_*.go`) and closing the console window on Windows
@@ -590,6 +610,7 @@ internal/leap/     LEAP protocol client (framing, requests, listen)
 internal/llsd/     LLSD binary/notation encoding and decoding
 internal/dummy/    offline demo backend
 internal/settings/ the settings file (per-user config folder)
+scripts/           release build script (used by CI)
 tools/llsdcheck/   C++ harness for checking LLSD against the viewer
 viewer-patch/      the IMSessions viewer API (LGPL, viewer code) and its patch
 ```

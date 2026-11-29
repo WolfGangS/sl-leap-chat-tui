@@ -8,6 +8,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -225,11 +226,7 @@ func next[T any](t *testing.T, e events) T {
 
 func socketPath(t *testing.T) string {
 	// Unix socket paths are short-limited, so avoid t.TempDir's long names.
-	dir, err := os.MkdirTemp("", "lg")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { os.RemoveAll(dir) })
+	dir := shortTempDir(t)
 	return filepath.Join(dir, "s")
 }
 
@@ -574,11 +571,7 @@ func TestContactsAreRoutedToProvider(t *testing.T) {
 // The socket only appears once someone is logged in, in the socket folder,
 // named after the account; probes say who it is without attaching.
 func TestSocketNamedAfterAccountAfterLogin(t *testing.T) {
-	dir, err := os.MkdirTemp("", "lg")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer os.RemoveAll(dir)
+	dir := shortTempDir(t)
 	t.Setenv("XDG_RUNTIME_DIR", dir)
 	t.Setenv("HOME", dir)
 	t.Setenv("LocalAppData", dir)
@@ -633,11 +626,7 @@ func TestSocketNamedAfterAccountAfterLogin(t *testing.T) {
 // from the login screen, and failing that the socket is named after the
 // agent key.
 func TestSocketNameOnOfficialViewer(t *testing.T) {
-	dir, err := os.MkdirTemp("", "lg")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer os.RemoveAll(dir)
+	dir := shortTempDir(t)
 	t.Setenv("XDG_RUNTIME_DIR", dir)
 	t.Setenv("HOME", dir)
 	t.Setenv("LocalAppData", dir)
@@ -673,4 +662,21 @@ func TestSocketNameOnOfficialViewer(t *testing.T) {
 		viewer.toBr.Close()
 		time.Sleep(50 * time.Millisecond)
 	}
+}
+
+// shortTempDir makes a temporary folder with a short path, removed after the
+// test: socket paths are limited to about 104 bytes, and macOS's temp folder
+// alone is around 50.
+func shortTempDir(t *testing.T) string {
+	t.Helper()
+	base := ""
+	if runtime.GOOS != "windows" {
+		base = "/tmp"
+	}
+	dir, err := os.MkdirTemp(base, "lg")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(dir) })
+	return dir
 }

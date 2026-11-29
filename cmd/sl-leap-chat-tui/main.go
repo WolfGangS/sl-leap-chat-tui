@@ -27,7 +27,10 @@ import (
 	"sl-leap-chat-tui/internal/tui"
 )
 
-const usage = `sl-leap-chat-tui: terminal chat for the Second Life viewer
+// version is set by release builds (-ldflags "-X main.version=v1.2.3").
+var version = "dev"
+
+const usage = `sl-leap-chat-tui %s: terminal chat for the Second Life viewer
 
 Usage:
   sl-leap-chat-tui [--socket PATH]
@@ -39,6 +42,8 @@ Usage:
       logged in, named after the account.
   sl-leap-chat-tui demo
       Run the TUI with fake data, no viewer.
+  sl-leap-chat-tui version
+      Print the version.
 
 Bridge options (IMs use the viewer's IMSessions API where it has one,
 otherwise they are read from the viewer UI, which is experimental):
@@ -54,7 +59,11 @@ Sockets: %s
 `
 
 func main() {
-	flag.Usage = func() { fmt.Fprintf(os.Stderr, usage, ipc.SocketDir()) }
+	flag.Usage = func() { fmt.Fprintf(os.Stderr, usage, version, ipc.SocketDir()) }
+	if len(os.Args) > 1 && (os.Args[1] == "version" || os.Args[1] == "--version" || os.Args[1] == "-version") {
+		fmt.Println("sl-leap-chat-tui", version)
+		return
+	}
 
 	cmd, args := "tui", os.Args[1:]
 	if len(args) > 0 && (args[0] == "bridge" || args[0] == "demo" || args[0] == "tui") {

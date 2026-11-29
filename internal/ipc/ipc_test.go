@@ -4,6 +4,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -29,11 +30,7 @@ func TestSocketName(t *testing.T) {
 
 // Discover skips socket files nobody is listening on.
 func TestDiscoverSkipsStale(t *testing.T) {
-	dir, err := os.MkdirTemp("", "lg")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer os.RemoveAll(dir)
+	dir := shortTempDir(t)
 	stale := filepath.Join(dir, "stale.sock")
 	ln, err := net.Listen("unix", stale)
 	if err != nil {
@@ -58,4 +55,21 @@ func TestLabel(t *testing.T) {
 			t.Errorf("Label(%+v) = %q, want %q", b, got, want)
 		}
 	}
+}
+
+// shortTempDir makes a temporary folder with a short path, removed after the
+// test: socket paths are limited to about 104 bytes, and macOS's temp folder
+// alone is around 50.
+func shortTempDir(t *testing.T) string {
+	t.Helper()
+	base := ""
+	if runtime.GOOS != "windows" {
+		base = "/tmp"
+	}
+	dir, err := os.MkdirTemp(base, "lg")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(dir) })
+	return dir
 }
