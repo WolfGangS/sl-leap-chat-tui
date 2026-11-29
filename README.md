@@ -31,12 +31,21 @@ viewer.
 
 ## How it connects
 
-```
- ┌──────────────┐  stdin/stdout   ┌────────────────┐  Unix socket  ┌──────────────┐
- │    viewer    │◄───── LEAP ────►│ sl-leap-chat-tui bridge │◄──── JSON ───►│   sl-leap-chat-tui    │
- │ (--leap ...) │ (LLSD messages) │  (child of the │   (lines)     │ (TUI in your │
- └──────────────┘                 │    viewer)     │               │   terminal)  │
-                                  └────────────────┘               └──────────────┘
+```mermaid
+flowchart LR
+    subgraph A["Viewer logged in as Alice"]
+        va["Second Life viewer<br/>(started with --leap)"]
+        ba["sl-leap-chat-tui bridge<br/>(LEAP plugin, a child<br/>process of the viewer)"]
+        va <-->|"LEAP over stdin/stdout<br/>(LLSD messages)"| ba
+    end
+    subgraph B["Viewer logged in as Bob"]
+        vb["Second Life viewer<br/>(started with --leap)"]
+        bb["sl-leap-chat-tui bridge"]
+        vb <-->|"LEAP"| bb
+    end
+    tui["sl-leap-chat-tui<br/>(TUI in your terminal,<br/>one tab per account)"]
+    ba <-->|"Unix socket alice.sock<br/>(JSON lines)"| tui
+    bb <-->|"bob.linden.sock"| tui
 ```
 
 A LEAP plugin is a child process the viewer starts with `--leap "<command>"`.
