@@ -570,3 +570,15 @@ func TestSettingsScrollsInShortWindow(t *testing.T) {
 		t.Fatalf("bottom row should be the last theme, got %d %v", i, ok)
 	}
 }
+
+// The help line mentions the settings key, and fits a 90-column terminal.
+func TestHelpLineShowsSettings(t *testing.T) {
+	m := update(t, New(Backend{}), tea.WindowSizeMsg{Width: 90, Height: 24})
+	for _, focus := range []focusArea{focusInput, focusSidebar} {
+		m.setFocus(focus)
+		h := ansi.Strip(m.helpLine())
+		if !strings.Contains(h, "ctrl+o settings") || !strings.HasSuffix(h, "quit") || ansi.StringWidth(h) > 90 {
+			t.Errorf("focus %v: help line %q (%d wide)", focus, h, ansi.StringWidth(h))
+		}
+	}
+}

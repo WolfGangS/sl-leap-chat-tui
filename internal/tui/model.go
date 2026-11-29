@@ -784,9 +784,9 @@ func (m Model) helpLine() string {
 	} else if m.picker.open {
 		h = "type to filter • ↑↓ select • enter start • esc cancel"
 	} else if m.focus == focusSidebar {
-		h = "↑↓/jk move • enter/space toggle group • ←→/hl fold • tab chat • ctrl+n new chat • q quit"
+		h = "↑↓ move • enter fold group • tab chat • ctrl+n new • ctrl+o settings • q quit"
 	} else {
-		h = "enter send • tab focus • ctrl+←→ account • ctrl+n new chat • ctrl+pgdn latest • ctrl+c quit"
+		h = "enter send • tab focus • ctrl+←→ account • ctrl+n new • ctrl+o settings • ctrl+c quit"
 	}
 	return subtleStyle.MaxWidth(m.width).Render(" " + h)
 }
