@@ -432,6 +432,78 @@ then uses it as a plain command line.
   `GroupChat.startGroupChat`. IMs start with `IMSessions.startIM`, or with
   `scrape` through the viewer's `agent/<id>/im` link handler.
 
+## Settings
+
+**Settings** at the bottom of the tab list (or `ctrl+o`) opens the settings
+window. For now it has one setting, the **colour scheme**: Pink (the
+default), Ocean, Forest, Sunset, Monochrome, and Light background for
+terminals with a light background. Moving through the list previews each
+scheme on the whole screen; `enter` or a click keeps it, `esc` puts the old
+one back.
+
+Settings are saved as JSON in the usual per-user place:
+
+| OS | Settings file |
+|---|---|
+| Linux | `~/.config/sl-leap-chat-tui/config.json` (or under `$XDG_CONFIG_HOME`) |
+| macOS | `~/Library/Application Support/sl-leap-chat-tui/config.json` |
+| Windows | `%AppData%\sl-leap-chat-tui\config.json` |
+
+The file is only written when you change something. Keys a newer version
+added are kept when an older one saves it. A file that can't be read is
+ignored (with a warning) and replaced the next time you save.
+
+### Custom colours
+
+Picking a colour scheme writes **every colour** into the file, so you can edit
+them for a custom palette:
+
+```json
+{
+  "theme": "ocean",
+  "colors": {
+    "accent": "39",
+    "on_accent": "0",
+    "dim": "24",
+    "text": "153",
+    "time": "67",
+    "self": "51",
+    "system": "103",
+    "system_text": "146",
+    "online": "50",
+    "offline": "167",
+    "group": "74",
+    "cursor_bg": "236",
+    "button_dim": "67",
+    "button_bg": "236",
+    "jump": "45",
+    "authors": ["117", "81", "153", "111", "159", "75", "123", "189"]
+  }
+}
+```
+
+| Key | Used for |
+|---|---|
+| `accent` | titles, the selected tab, badges, focused borders, the Send button |
+| `on_accent` | text drawn on the accent colour |
+| `dim` | unfocused borders and hints |
+| `text` | conversation names in the tab list |
+| `time` | message times |
+| `self` | your own name in the chat |
+| `system`, `system_text` | "Second Life" and objects, and their messages |
+| `online`, `offline` | online/offline marks; `offline` also colours errors |
+| `group` | group headers in the tab list |
+| `cursor_bg` | the highlighted row |
+| `button_dim`, `button_bg` | a disabled button's text and background |
+| `jump` | the "↓ Latest" button |
+| `authors` | the colours people's names are picked from |
+
+Each colour is a terminal 256-colour code (`"0"`–`"255"`) or a hex colour
+(`"#ff8800"` or `"#f80"`). A colour you leave out comes from the scheme named
+in `theme`. Invalid values are ignored and listed in the settings window.
+A palette that doesn't match a built-in scheme shows there as **Custom (from
+file)**, ticked, and stays in use until you pick another scheme.
+
 ## Keys
 
 | Where     | Key                     | Action                     |
@@ -441,6 +513,7 @@ then uses it as a plain command line.
 | anywhere  | `ctrl+pgdown`           | jump to the newest message |
 | anywhere  | `ctrl+n`                | start a new conversation   |
 | anywhere  | `ctrl+←` / `ctrl+→`     | previous / next account tab |
+| anywhere  | `ctrl+o`                | settings                   |
 | anywhere  | `ctrl+c`                | quit                       |
 | tab list  | `↑` `↓` / `k` `j`       | move between tabs          |
 | tab list  | `g` / `G`               | jump to top / bottom       |
@@ -461,6 +534,8 @@ then uses it as a plain command line.
 - Click **+ New chat** at the bottom of the tab list to start a conversation,
   then click who with.
 - Click an account tab in the top row to switch accounts.
+- Click **Settings** at the bottom of the tab list to open the settings, then
+  click a colour scheme to use it.
 - When you've scrolled up so the newest message is out of view, a **↓ Latest**
   button appears in the top right of the chat (**↓ 3 new** once new messages
   arrive below). Click it, or press `ctrl+pgdown`, to jump back down.
@@ -514,6 +589,7 @@ internal/ipc/      bridge ⇄ TUI protocol (JSON lines over a Unix socket)
 internal/leap/     LEAP protocol client (framing, requests, listen)
 internal/llsd/     LLSD binary/notation encoding and decoding
 internal/dummy/    offline demo backend
+internal/settings/ the settings file (per-user config folder)
 tools/llsdcheck/   C++ harness for checking LLSD against the viewer
 viewer-patch/      the IMSessions viewer API (LGPL, viewer code) and its patch
 ```

@@ -74,6 +74,11 @@ type Model struct {
 	active     int        // the account on screen, or -1
 	background bool       // applying an event to an account that isn't on screen
 	waiting    string     // status shown while there are no accounts
+
+	settings         settingsWin
+	settingsPath     string
+	saveTheme        SaveThemeFunc
+	settingsWarnings []string
 }
 
 // New creates a UI for a single backend (used by tests), shown as one
@@ -223,11 +228,20 @@ func (m Model) updateInput(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if m.picker.open {
 				m.closePicker()
 			} else {
+				m.closeSettings(false)
 				m.openPicker()
 			}
 			return m, nil
+		case "ctrl+o":
+			if !m.settings.open {
+				m.openSettings()
+				return m, nil
+			}
 		}
 
+		if m.settings.open {
+			return m.updateSettings(msg)
+		}
 		if m.picker.open {
 			return m.updatePicker(msg)
 		}
@@ -322,7 +336,23 @@ func (m Model) handleMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 
 	case m.newChatRect().contains(msg.X, msg.Y):
 		if isClick {
+			m.closeSettings(false)
 			m.openPicker()
+		}
+
+	case m.settingsRect().contains(msg.X, msg.Y):
+		if isClick {
+			if m.settings.open {
+				m.closeSettings(false)
+			} else {
+				m.openSettings()
+			}
+		}
+
+	case m.settings.open && m.chatRect().contains(msg.X, msg.Y):
+		// The body starts below the pane's border, title and rule.
+		if i, ok := m.themeAt(msg.Y - m.chatRect().y - 3); ok && isClick {
+			m.chooseTheme(i)
 		}
 
 	case m.picker.open && m.chatRect().contains(msg.X, msg.Y):
@@ -651,13 +681,21 @@ func (m Model) View() string {
 	if m.picker.open {
 		newChat = activeTabStyle.Render("+ New chat")
 	}
+	settingsBtn := subtleStyle.Render(settingsLabel)
+	if m.settings.open {
+		settingsBtn = activeTabStyle.Render(settingsLabel)
+	}
+	footerGap := max(sidebarWidth-4-lipgloss.Width(newChat)-lipgloss.Width(settingsBtn), 1)
+	newChat += strings.Repeat(" ", footerGap) + settingsBtn
 	side := m.pane(m.focus == focusSidebar).
 		Width(sidebarWidth - 2).
 		Height(body - 2).
 		Render(lipgloss.NewStyle().Height(body-3).MaxHeight(body-3).Render(m.sidebar.View()) + "\n" + newChat)
 
 	title := subtleStyle.Render("sl-leap-chat-tui")
-	if m.picker.open {
+	if m.settings.open {
+		title = titleStyle.Render("Settings")
+	} else if m.picker.open {
 		title = titleStyle.Render("New conversation")
 	} else if t := m.sidebar.active; t != nil {
 		title = titleStyle.Render(t.Name)
@@ -727,15 +765,23 @@ func (m Model) imInterface() string {
 
 // chatBody is the message area, or the new-conversation picker.
 func (m Model) chatBody() string {
+	// Whatever is shown must fit the message area, or the pane would grow
+	// and push the chat bar off the screen.
+	fit := lipgloss.NewStyle().MaxHeight(m.viewport.Height)
+	if m.settings.open {
+		return fit.Render(m.settingsView())
+	}
 	if m.picker.open {
-		return m.picker.View()
+		return fit.Render(m.picker.View())
 	}
 	return m.withJumpButton(m.viewport.View())
 }
 
 func (m Model) helpLine() string {
 	var h string
-	if m.picker.open {
+	if m.settings.open {
+		h = "↑↓ preview • enter save • esc cancel"
+	} else if m.picker.open {
 		h = "type to filter • ↑↓ select • enter start • esc cancel"
 	} else if m.focus == focusSidebar {
 		h = "↑↓/jk move • enter/space toggle group • ←→/hl fold • tab chat • ctrl+n new chat • q quit"
@@ -747,9 +793,17 @@ func (m Model) helpLine() string {
 
 // ---- new conversation picker ----
 
-// newChatRect is the "New chat" line at the bottom of the sidebar.
+// newChatRect is "+ New chat" at the bottom left of the sidebar.
 func (m Model) newChatRect() rect {
-	return rect{1, m.top() + m.bodyHeight() - 2, sidebarWidth - 2, 1}
+	return rect{1, m.top() + m.bodyHeight() - 2, 12, 1}
+}
+
+const settingsLabel = "Settings"
+
+// settingsRect is "Settings" at the bottom right of the sidebar.
+func (m Model) settingsRect() rect {
+	w := lipgloss.Width(settingsLabel)
+	return rect{sidebarWidth - 2 - w, m.top() + m.bodyHeight() - 2, w, 1}
 }
 
 func (m *Model) openPicker() {

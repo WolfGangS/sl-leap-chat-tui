@@ -23,6 +23,7 @@ import (
 	"sl-leap-chat-tui/internal/provider/imapi"
 	"sl-leap-chat-tui/internal/provider/localchat"
 	"sl-leap-chat-tui/internal/provider/uiscrape"
+	"sl-leap-chat-tui/internal/settings"
 	"sl-leap-chat-tui/internal/tui"
 )
 
@@ -134,7 +135,20 @@ func runBridge(socket string, slots [][]provider.Provider) error {
 func runTUI(waiting string, feed func(context.Context, *tea.Program)) error {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	p := tea.NewProgram(tui.NewMulti(waiting), tea.WithAltScreen(), tea.WithMouseCellMotion())
+	m := tui.NewMulti(waiting)
+	if path, err := settings.Path(); err == nil {
+		cfg, err := settings.Load(path)
+		if err != nil {
+			// A broken file shouldn't stop the app; it's replaced on save.
+			fmt.Fprintf(os.Stderr, "sl-leap-chat-tui: ignoring settings: %v\n", err)
+		}
+		warnings := tui.UseSettings(cfg)
+		m = m.WithSettings(path, func(name string, colours settings.Palette) error {
+			cfg.Theme, cfg.Colors = name, &colours
+			return settings.Save(path, cfg)
+		}, warnings...)
+	}
+	p := tea.NewProgram(m, tea.WithAltScreen(), tea.WithMouseCellMotion())
 	go feed(ctx, p)
 	_, err := p.Run()
 	return err
