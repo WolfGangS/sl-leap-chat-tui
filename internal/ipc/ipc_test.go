@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 )
 
@@ -44,11 +45,10 @@ func TestDiscoverSkipsStale(t *testing.T) {
 }
 
 func TestLabel(t *testing.T) {
-	key := "0f3c1a2b-0000-4000-8000-0123456789ab"
 	for b, want := range map[Bridge]string{
 		{Path: "/x/alice.sock", Account: "Alice"}:                      "Alice",
 		{Path: "/x/alice.sock", Account: "Alice", DisplayName: "Ally"}: "Ally (Alice)",
-		{Path: "/x/" + key + ".sock"}:                                  "agent " + key,
+		{Path: "/x/agent-0f3c1a2b.sock"}:                               "agent 0f3c1a2b",
 		{Path: "/x/viewer-42.sock"}:                                    "viewer-42",
 	} {
 		if got := b.Label(); got != want {
@@ -72,4 +72,22 @@ func shortTempDir(t *testing.T) string {
 	}
 	t.Cleanup(func() { os.RemoveAll(dir) })
 	return dir
+}
+
+func TestSocketPathsFitTheLimit(t *testing.T) {
+	if got := AgentSocketName("0f3c1a2b-0000-4000-8000-0123456789ab"); got != "agent-0f3c1a2b.sock" {
+		t.Errorf("AgentSocketName = %q", got)
+	}
+	short := "/run/user/1000/sl-leap-chat-tui/alice.sock"
+	if FitSocketPath(short) != short {
+		t.Error("short paths are left alone")
+	}
+	// A name that would take the path over the limit is shortened to fit.
+	got := FitSocketPath("/" + strings.Repeat("d", 70) + "/" + strings.Repeat("n", 40) + ".sock")
+	if len(got) != MaxSocketPath || !strings.HasSuffix(got, ".sock") || !strings.HasPrefix(got, "/"+strings.Repeat("d", 70)+"/") {
+		t.Errorf("FitSocketPath = %q (%d)", got, len(got))
+	}
+	if tooDeep := "/" + strings.Repeat("d", 120) + "/x.sock"; FitSocketPath(tooDeep) != tooDeep {
+		t.Error("a folder too long for any name is left alone")
+	}
 }

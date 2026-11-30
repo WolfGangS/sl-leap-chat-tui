@@ -11,6 +11,33 @@ import (
 	"time"
 )
 
+// MaxSocketPath is the longest socket path used. The systems' limits are
+// 103 bytes (macOS) and 107 (Linux, Windows); this leaves some room.
+const MaxSocketPath = 100
+
+// AgentSocketName names the socket after an agent key, when the account's
+// name isn't known: "agent-" and the key's first 8 characters, which is
+// plenty to tell one's own accounts apart and keeps the path short.
+func AgentSocketName(agentID string) string {
+	return "agent-" + agentID[:min(8, len(agentID))] + ".sock"
+}
+
+// FitSocketPath shortens the file name in path (keeping ".sock") so the
+// whole path is at most MaxSocketPath bytes. A folder too long to fit any
+// name is returned as is; listening there then fails with an error.
+func FitSocketPath(path string) string {
+	if len(path) <= MaxSocketPath {
+		return path
+	}
+	dir, base := filepath.Split(path)
+	stem := strings.TrimSuffix(base, ".sock")
+	room := MaxSocketPath - len(dir) - len(".sock")
+	if room < 1 {
+		return path
+	}
+	return dir + stem[:min(room, len(stem))] + ".sock"
+}
+
 // SocketName is the socket file name for a logged-in account: the account's
 // username the way the viewer writes it in log file names ("Alice Resident"
 // → "alice.resident", "bob Resident" → "bob"). If the account isn't known,
@@ -60,8 +87,8 @@ func (b Bridge) Label() string {
 		return b.Account
 	}
 	name := strings.TrimSuffix(filepath.Base(b.Path), ".sock")
-	if len(name) == 36 && strings.Count(name, "-") == 4 {
-		return "agent " + name // named after the agent key
+	if key, ok := strings.CutPrefix(name, "agent-"); ok {
+		return "agent " + key // named after the agent key
 	}
 	return name
 }

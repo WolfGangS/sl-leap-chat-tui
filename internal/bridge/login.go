@@ -35,12 +35,18 @@ func (b *Bridge) listenWhenLoggedIn(ctx context.Context, listening chan<- net.Li
 		dir := ipc.SocketDir()
 		name := ipc.SocketName(account, os.Getpid())
 		if account == "" && agentID != "" {
-			name = agentID + ".sock" // the agent key, when the name isn't known
+			name = ipc.AgentSocketName(agentID) // when the name isn't known
 		}
-		path = filepath.Join(dir, name)
+		path = ipc.FitSocketPath(filepath.Join(dir, name))
 		if busy, _ := listenProbe(path); busy {
-			// Another viewer is logged in to the same account.
-			path = filepath.Join(dir, fmt.Sprintf("%s-%d.sock", strings.TrimSuffix(name, ".sock"), os.Getpid()))
+			// Another viewer is logged in to the same account. Keep the pid
+			// when shortening, so the two still differ.
+			stem := strings.TrimSuffix(filepath.Base(path), ".sock")
+			suffix := fmt.Sprintf("-%d.sock", os.Getpid())
+			path = filepath.Join(dir, stem+suffix)
+			if over := len(path) - ipc.MaxSocketPath; over > 0 && over < len(stem) {
+				path = filepath.Join(dir, stem[:len(stem)-over]+suffix)
+			}
 		}
 	}
 	ln, err := listenUnix(path)

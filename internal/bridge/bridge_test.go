@@ -636,7 +636,7 @@ func TestSocketNameOnOfficialViewer(t *testing.T) {
 
 	for _, tc := range []struct{ screen, file, account string }{
 		{"Bob Linden", "bob.linden.sock", "Bob Linden"},
-		{"-", agentID.String() + ".sock", ""},
+		{"-", "agent-" + agentID.String()[:8] + ".sock", ""},
 	} {
 		ctx, cancel := context.WithCancel(context.Background())
 		viewer, stdin, stdout := newFakeViewer(t)

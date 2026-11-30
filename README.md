@@ -136,6 +136,8 @@ account, in a per-user folder that only your user can use:
 | macOS | `~/Library/Caches/sl-leap-chat-tui` | `bob.linden.sock` |
 | Windows | `%LocalAppData%\sl-leap-chat-tui` | `alice.sock` |
 
+Socket paths are limited to about 100 bytes, so a name that would take the
+path past that (an unusually long home folder, say) is shortened to fit.
 Names follow the viewer's own username rules ("Alice Resident" becomes
 `alice`, "Bob Linden" becomes `bob.linden`). A second viewer logged in to the
 same account gets `-<pid>` added. The name comes from the best source the
@@ -147,8 +149,8 @@ viewer has:
    second with `LLWindow.getInfo`: the saved account you picked, or what you
    typed. `LLAgent.getID` tells it when you've logged in. Only the username
    is read, never the password.
-3. The **agent key** from `LLAgent.getID` (e.g.
-   `0f3c1a2b-…-0123456789ab.sock`, shown as "agent 0f3c…" on its tab),
+3. The **agent key** from `LLAgent.getID`, shortened to its first 8
+   characters (`agent-0f3c1a2b.sock`, shown as "agent 0f3c1a2b" on its tab),
    if no name could be read, for example with command-line logins that skip
    the login screen.
 4. `viewer-<pid>.sock` on viewers that can't report logins at all (before
