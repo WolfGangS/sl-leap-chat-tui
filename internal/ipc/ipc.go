@@ -17,9 +17,7 @@
 // chat_started).
 package ipc
 
-import (
-	"sl-leap-chat-tui/internal/chat"
-)
+import "sl-leap-chat-tui/internal/chat"
 
 // Version is bumped on incompatible protocol changes.
 const Version = 2
@@ -49,7 +47,6 @@ type Frame struct {
 	Session   *chat.Session  `json:"session,omitempty"`
 	SessionID string         `json:"session_id,omitempty"`
 	Message   *chat.Message  `json:"message,omitempty"`
-	Backlog   bool           `json:"backlog,omitempty"`
 	Text      string         `json:"text,omitempty"`
 	Error     string         `json:"error,omitempty"`
 	Providers []string       `json:"providers,omitempty"`

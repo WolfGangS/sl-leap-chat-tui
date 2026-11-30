@@ -35,35 +35,10 @@ type Message struct {
 	System   bool      `json:"system,omitempty"` // from the viewer/region/an object, not a person
 }
 
-// Tab is one conversation as shown in the UI.
-type Tab struct {
-	Session
-	Messages []Message
-	Unread   int
-	Hidden   int // the oldest Messages not shown yet (revealed by scrolling up)
-}
-
-// Group is a collapsible set of tabs. A group with an empty Name is
-// "ungrouped": its tabs are shown at the top level with no header.
-type Group struct {
-	Name      string
-	Collapsed bool
-	Tabs      []*Tab
-}
-
-// Unread returns the total unread count across the group's tabs.
-func (g *Group) Unread() int {
-	n := 0
-	for _, t := range g.Tabs {
-		n += t.Unread
-	}
-	return n
-}
-
 // ---- events from a backend to the UI ----
 
 // Reset tells the UI to drop all sessions; it is followed by SessionOpened
-// (and backlog MessageReceived) events describing the current state.
+// and HistoryLoaded events describing the current state.
 type Reset struct{}
 
 // SessionOpened reports a conversation that is open in the viewer.
@@ -72,12 +47,11 @@ type SessionOpened struct{ Session Session }
 // SessionClosed reports a conversation that was closed in the viewer.
 type SessionClosed struct{ ID string }
 
-// MessageReceived delivers a message for a session. Backlog messages are
-// history replayed on (re)connect and do not count as unread.
+// MessageReceived delivers a new message for a session. (Earlier messages
+// arrive in batches, as HistoryLoaded.)
 type MessageReceived struct {
 	SessionID string
 	Message   Message
-	Backlog   bool
 }
 
 // Providers reports which modules the bridge is using to talk to the

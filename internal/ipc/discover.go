@@ -51,7 +51,7 @@ type Bridge struct {
 	DisplayName string
 }
 
-// Label is how a bridge is shown in a list.
+// Label is how a bridge is shown in the TUI's account tabs.
 func (b Bridge) Label() string {
 	switch {
 	case b.Account != "" && b.DisplayName != "" && b.DisplayName != b.Account:

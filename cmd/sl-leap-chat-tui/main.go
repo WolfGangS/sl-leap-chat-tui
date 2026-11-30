@@ -112,8 +112,8 @@ func main() {
 }
 
 // bridgeSlots lists the providers the bridge runs. In each slot the first
-// provider the viewer supports wins, so a provider for a viewer with a real
-// IM API belongs ahead of uiscrape in the second slot.
+// provider the viewer supports wins: imapi where the viewer has the
+// IMSessions API, else uiscrape (unless --no-scrape).
 func bridgeSlots(noScrape bool, scrape uiscrape.Config) [][]provider.Provider {
 	slots := [][]provider.Provider{{localchat.New()}}
 	if !noScrape {

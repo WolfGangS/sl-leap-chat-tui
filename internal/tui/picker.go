@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/bubbles/textinput"
+	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
 	"sl-leap-chat-tui/internal/chat"
@@ -195,4 +196,93 @@ func (p picker) renderContact(c chat.Contact, atCursor bool) string {
 		return cursorRowStyle.Width(p.width).Render(line)
 	}
 	return line
+}
+
+func (m *Model) openPicker() {
+	m.picker.show()
+	m.input.Blur()
+	if m.backend.RequestContacts == nil {
+		m.picker.setContacts(chat.Contacts{Err: "starting conversations isn't available"})
+		return
+	}
+	if err := m.backend.RequestContacts(); err != nil {
+		m.picker.setContacts(chat.Contacts{Err: err.Error()})
+	}
+}
+
+func (m *Model) closePicker() {
+	if !m.picker.open {
+		return
+	}
+	m.picker.hide()
+	m.setFocus(m.focus)
+}
+
+func (m Model) updatePicker(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	switch msg.String() {
+	case "esc":
+		m.closePicker()
+		return m, nil
+	case "up":
+		m.picker.move(-1)
+		return m, nil
+	case "down":
+		m.picker.move(1)
+		return m, nil
+	case "pgup":
+		m.picker.move(-m.picker.height)
+		return m, nil
+	case "pgdown":
+		m.picker.move(m.picker.height)
+		return m, nil
+	case "enter":
+		m.startSelected()
+		return m, nil
+	}
+	before := m.picker.filter.Value()
+	var cmd tea.Cmd
+	m.picker.filter, cmd = m.picker.filter.Update(msg)
+	if m.picker.filter.Value() != before {
+		m.picker.cursor, m.picker.offset = 0, 0
+	}
+	return m, cmd
+}
+
+// startSelected asks the backend to open a conversation with the selected
+// contact.
+func (m *Model) startSelected() {
+	c, ok := m.picker.selected()
+	if !ok || m.picker.starting || m.backend.StartChat == nil {
+		return
+	}
+	if err := m.backend.StartChat(c); err != nil {
+		m.picker.err = err.Error()
+		return
+	}
+	m.picker.starting = true
+	m.picker.err = ""
+}
+
+// chatStarted closes the picker and selects the new conversation, now or
+// as soon as it opens.
+func (m *Model) chatStarted(ev chat.ChatStarted) {
+	if !m.picker.open {
+		return
+	}
+	m.picker.starting = false
+	if ev.Err != "" {
+		m.picker.err = ev.Err
+		return
+	}
+	m.closePicker()
+	m.setFocus(focusInput)
+	if ev.SessionID == "" {
+		return // the backend can't tell; it appears in the list when ready
+	}
+	if m.sidebar.selectID(ev.SessionID) {
+		m.sidebar.active.Unread = 0
+		m.refreshChat(true)
+	} else {
+		m.pendingID = ev.SessionID
+	}
 }

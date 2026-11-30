@@ -17,53 +17,53 @@ viewer.
 > [UI scraping](#ims-groups-and-conferences-without-the-api-experimental).
 
 ```
-╭────────────────────────────╮╭──────────────────────────────────────────────╮
-│ ▌ Local Chat               ││ Local Chat                  ● viewer · imapi │
-│                            ││ ──────────────────────────────────────────── │
-│                            ││ 23:58 Bob Linden hi all                      │
-│                            ││ 23:58 * Wolf Resident waves                  │
-│                            ││ 23:58 Second Life Teleport completed         │
-│                            │╰──────────────────────────────────────────────╯
-│                            │╭──────────────────────────────────────────────╮
-│                            ││ › Type a message…                            │
-╰────────────────────────────╯╰──────────────────────────────────────────────╯
+ Ally (Alice Resident) │ Bob Linden ●2
+╭────────────────────────────╮╭────────────────────────────────────────────────╮
+│ ▌ Local Chat               ││ Local Chat                    ● viewer · imapi │
+│ ▾ DIRECT                   ││ ────────────────────────────────────────────── │
+│     Carol Starbrook     1  ││ 23:58 Bob Linden hi all                        │
+│ ▾ GROUPS                   ││ 23:58 * Ally waves                             │
+│     Builders Guild         ││ 23:59 Second Life Teleport completed           │
+│                            ││                                                │
+│                            ││                                                │
+│                            ││                                                │
+│                            │╰────────────────────────────────────────────────╯
+│                            │╭────────────────────────────────────────────────╮
+│ + New chat        Settings ││ › Type a message…                        Send  │
+╰────────────────────────────╯╰────────────────────────────────────────────────╯
 ```
 
-## How it connects
+## Features
 
-```mermaid
-flowchart LR
-    subgraph A["Viewer logged in as Alice"]
-        va["Second Life viewer<br/>(started with --leap)"]
-        ba["sl-leap-chat-tui bridge<br/>(LEAP plugin, a child<br/>process of the viewer)"]
-        va <-->|"LEAP over stdin/stdout<br/>(LLSD messages)"| ba
-    end
-    subgraph B["Viewer logged in as Bob"]
-        vb["Second Life viewer<br/>(started with --leap)"]
-        bb["sl-leap-chat-tui bridge"]
-        vb <-->|"LEAP"| bb
-    end
-    tui["sl-leap-chat-tui<br/>(TUI in your terminal,<br/>one tab per account)"]
-    ba <-->|"Unix socket alice.sock<br/>(JSON lines)"| tui
-    bb <-->|"bob.linden.sock"| tui
-```
+- Vertical tab list with collapsible groups. Tabs appear and disappear as
+  conversations open and close.
+- Unread counts on each tab, and a total on each collapsed group
+- Chat history that scrolls and wraps long lines. Emotes (`/me`) and
+  system/object messages are styled differently.
+- **Earlier history:** each conversation shows its last 10 messages of
+  history. Scrolling up past the top (`pgup`, `ctrl+u` or the mouse wheel)
+  shows 20 more at a time, keeping your place, until the start. The history is
+  held in memory, so this is instant. Where it comes from depends on the
+  interface: the complete chat logs with `imapi`, what's in the viewer's
+  window with `scrape`. Local Chat has none.
+- Chat bar at the bottom with a **Send** button, plus a connection indicator
+- **New conversations:** `ctrl+n`, or **+ New chat** at the bottom of the tab
+  list, opens a list of who you can start a conversation with. Type to filter,
+  then `enter` or click to start it; the new conversation is selected.
+  With `imapi` it lists friends (online first), groups and nearby people.
+  With `scrape` it lists groups and nearby people only: the viewer's People
+  window shows friends' names but not their IDs, and it starts an IM on a
+  double-click, which LEAP can't send. Group chats start with
+  `GroupChat.startGroupChat`. IMs start with `IMSessions.startIM`, or with
+  `scrape` through the viewer's `agent/<id>/im` link handler.
 
-A LEAP plugin is a child process the viewer starts with `--leap "<command>"`.
-The viewer talks to it over the plugin's **stdin and stdout**, and copies its
-**stderr** into the viewer log. Since stdin/stdout are taken by the protocol,
-the plugin can't also draw a UI there. sl-leap-chat-tui is therefore split in two:
+## Setup
 
-- **`sl-leap-chat-tui bridge`**: the plugin the viewer starts. It speaks LEAP to the
-  viewer, keeps the open conversations and recent history, and serves them on
-  a Unix socket. It exits when the viewer quits.
-- **`sl-leap-chat-tui`**: the TUI. Run it in any terminal. It connects to the bridge's
-  socket, and reconnects by itself if the viewer restarts. You can quit and
-  reopen it at any time without restarting the viewer. A reconnecting TUI gets
-  the recent history again.
+sl-leap-chat-tui is one program with two roles: the viewer runs it as a
+LEAP plugin (`sl-leap-chat-tui bridge`), and you run it in a terminal as the
+chat UI. [How it connects](#how-it-connects) explains how they fit together.
 
-### Setup
-
-sl-leap-chat-tui runs on **Linux, macOS and Windows** (Windows 10 version 1803 or
+It runs on **Linux, macOS and Windows** (Windows 10 version 1803 or
 later, which added the Unix domain sockets the bridge and TUI use).
 
 1. Download the archive for your platform from the
@@ -116,7 +116,7 @@ later, which added the Unix domain sockets the bridge and TUI use).
    ```
 
    With more than one viewer running, each account gets a tab; see
-   [Sockets and picking a viewer](#sockets-and-picking-a-viewer).
+   [Sockets and picking a viewer](#sockets-and-accounts).
 
    On Windows use Windows Terminal (or another terminal with ANSI and mouse
    support). The header shows **● viewer** once connected, followed by the
@@ -124,7 +124,7 @@ later, which added the Unix domain sockets the bridge and TUI use).
    [IMSessions API](#the-imsessions-api), **· scrape** when reading the viewer
    UI. Local Chat fills in after you log in.
 
-#### Sockets and picking a viewer
+### Sockets and accounts
 
 The bridge opens its socket **only once you're logged in**, since a viewer at
 the login screen has nothing to offer the TUI. The socket is named after the
@@ -148,7 +148,7 @@ viewer has:
    typed. `LLAgent.getID` tells it when you've logged in. Only the username
    is read, never the password.
 3. The **agent key** from `LLAgent.getID` (e.g.
-   `0f3c1a2b-…-0123456789ab.sock`, listed as "agent 0f3c…" in the menu),
+   `0f3c1a2b-…-0123456789ab.sock`, shown as "agent 0f3c…" on its tab),
    if no name could be read, for example with command-line logins that skip
    the login screen.
 4. `viewer-<pid>.sock` on viewers that can't report logins at all (before
@@ -177,6 +177,204 @@ sl-leap-chat-tui --socket /tmp/alt.sock
 
 `sl-leap-chat-tui demo` runs the TUI with two fake accounts and no viewer, which is
 handy for working on the UI.
+
+## Settings
+
+**Settings** at the bottom of the tab list (or `ctrl+o`) opens the settings
+window. For now it has one setting, the **colour scheme**: Pink (the
+default), Ocean, Forest, Sunset, Monochrome, and Light background for
+terminals with a light background. Moving through the list previews each
+scheme on the whole screen; `enter` or a click keeps it, `esc` puts the old
+one back.
+
+Settings are saved as JSON in the usual per-user place:
+
+| OS | Settings file |
+|---|---|
+| Linux | `~/.config/sl-leap-chat-tui/config.json` (or under `$XDG_CONFIG_HOME`) |
+| macOS | `~/Library/Application Support/sl-leap-chat-tui/config.json` |
+| Windows | `%AppData%\sl-leap-chat-tui\config.json` |
+
+The file is only written when you change something. Keys a newer version
+added are kept when an older one saves it. A file that can't be read is
+ignored (with a warning) and replaced the next time you save.
+
+### Custom colours
+
+Picking a colour scheme writes **every colour** into the file, so you can edit
+them for a custom palette:
+
+```json
+{
+  "theme": "ocean",
+  "colors": {
+    "accent": "39",
+    "on_accent": "0",
+    "dim": "24",
+    "text": "153",
+    "time": "67",
+    "self": "51",
+    "system": "103",
+    "system_text": "146",
+    "online": "50",
+    "offline": "167",
+    "group": "74",
+    "cursor_bg": "236",
+    "button_dim": "67",
+    "button_bg": "236",
+    "jump": "45",
+    "authors": ["117", "81", "153", "111", "159", "75", "123", "189"]
+  }
+}
+```
+
+| Key | Used for |
+|---|---|
+| `accent` | titles, the selected tab, badges, focused borders, the Send button |
+| `on_accent` | text drawn on the accent colour |
+| `dim` | unfocused borders and hints |
+| `text` | conversation names in the tab list |
+| `time` | message times |
+| `self` | your own name in the chat |
+| `system`, `system_text` | "Second Life" and objects, and their messages |
+| `online`, `offline` | online/offline marks; `offline` also colours errors |
+| `group` | group headers in the tab list |
+| `cursor_bg` | the highlighted row |
+| `button_dim`, `button_bg` | a disabled button's text and background |
+| `jump` | the "↓ Latest" button |
+| `authors` | the colours people's names are picked from |
+
+Each colour is a terminal 256-colour code (`"0"`–`"255"`) or a hex colour
+(`"#ff8800"` or `"#f80"`). A colour you leave out comes from the scheme named
+in `theme`. Invalid values are ignored and listed in the settings window.
+A palette that doesn't match a built-in scheme shows there as **Custom (from
+file)**, ticked, and stays in use until you pick another scheme.
+
+## Keys
+
+| Where     | Key                     | Action                     |
+|-----------|-------------------------|----------------------------|
+| anywhere  | `tab` / `shift+tab`     | switch between list and chat bar |
+| anywhere  | `pgup` / `pgdn`, `ctrl+u` / `ctrl+d` | scroll chat (up past the top shows earlier history) |
+| anywhere  | `ctrl+pgdown`           | jump to the newest message |
+| anywhere  | `ctrl+n`                | start a new conversation   |
+| anywhere  | `ctrl+←` / `ctrl+→`     | previous / next account tab |
+| anywhere  | `ctrl+o`                | settings                   |
+| anywhere  | `ctrl+c`                | quit                       |
+| tab list  | `↑` `↓` / `k` `j`       | move between tabs          |
+| tab list  | `g` / `G`               | jump to top / bottom       |
+| tab list  | `enter` / `space`       | collapse or expand a group |
+| tab list  | `←` `→` / `h` `l`       | fold / unfold group        |
+| tab list  | `i` / `/`               | focus the chat bar         |
+| tab list  | `q`                     | quit                       |
+| chat bar  | `enter`                 | send                       |
+| chat bar  | `esc`                   | back to the tab list       |
+
+### Mouse
+
+- Click a tab to switch to it. The chat bar gets focus so you can type right away.
+- Click a group header to collapse or expand it.
+- Click a `↑ more` / `↓ more` hint to scroll the tab list.
+- Click the chat area or chat bar to focus the chat bar.
+- Click **Send** at the end of the chat bar to send, the same as `enter`.
+- Click **+ New chat** at the bottom of the tab list to start a conversation,
+  then click who with.
+- Click an account tab in the top row to switch accounts.
+- Click **Settings** at the bottom of the tab list to open the settings, then
+  click a colour scheme to use it.
+- When you've scrolled up so the newest message is out of view, a **↓ Latest**
+  button appears in the top right of the chat (**↓ 3 new** once new messages
+  arrive below). Click it, or press `ctrl+pgdown`, to jump back down.
+- The mouse wheel scrolls whichever pane the pointer is over.
+
+Because the app uses the mouse, to select text in the terminal you need to
+hold `shift` while dragging.
+
+## Checking that it's working
+
+The bridge writes to the viewer's log, with every line prefixed
+`LLLeap::rstderr : sl-leap-chat-tui:`. The log is in the viewer's log folder:
+
+| | Alchemy | Official viewer |
+|---|---|---|
+| Linux | `~/.local/state/alchemynext/Alchemy.log` | `~/.secondlife/logs/SecondLife.log` |
+| macOS | `~/Library/Application Support/AlchemyNext/logs/Alchemy.log` | `~/Library/Application Support/SecondLife/logs/SecondLife.log` |
+| Windows | `%APPDATA%\AlchemyNext\logs\Alchemy.log` | `%APPDATA%\SecondLife\logs\SecondLife.log` |
+
+To watch it on Linux or macOS (on Windows, open it in an editor that
+reloads, or use `Get-Content -Wait` in PowerShell):
+
+```sh
+tail -f ~/.local/state/alchemynext/Alchemy.log | grep -E 'LLLeap|sl-leap-chat-tui'
+```
+
+A working start looks like:
+
+```
+processing --leap "'/path/to/sl-leap-chat-tui bridge'"
+LLProcess::launch : Launched sl-leap-chat-tui (PID: 97137)
+sl-leap-chat-tui: using localchat
+sl-leap-chat-tui: using imapi
+sl-leap-chat-tui: logged in as Alice Resident; TUI socket /run/user/1000/sl-leap-chat-tui/alice.sock
+sl-leap-chat-tui: TUI connected (3 open conversations)
+```
+
+While you're logged in, the bridge's socket exists in the socket folder (see
+[Sockets and picking a viewer](#sockets-and-accounts)), and the TUI
+header shows **● viewer**. If the bridge stops, the log shows
+`LLLeap::done : sl-leap-chat-tui: exited with code ...` with the reason just before
+it, and the socket is removed.
+
+A warning that the viewer `Failed to parse LLSD notation for control
+'LeapCommand'` is harmless: the viewer tries to read `--leap` as LLSD first,
+then uses it as a plain command line.
+
+## Troubleshooting
+
+- **TUI says "waiting for a logged-in viewer"**: no bridge socket exists yet.
+  It only appears once you're logged in. Check that the viewer was started
+  with `--leap`, and look for `logged in as …; TUI socket …` in the viewer's
+  log. That's also where the bridge's errors go.
+- **"another sl-leap-chat-tui bridge is already listening"**: another viewer is
+  already running the bridge on that socket. Use `--socket` (see above).
+- **Running `sl-leap-chat-tui bridge` by hand** refuses to start in a terminal. It only
+  works as a child of the viewer.
+- **No IMs show up**: look in the viewer log for `using imapi` or
+  `using uiscrape`, or for `no provider available (imapi: ...; uiscrape: ...)`
+  explaining what the viewer lacks. With `uiscrape`, IMs only appear once
+  they're docked in the viewer's Conversations window.
+
+## How it connects
+
+```mermaid
+flowchart LR
+    subgraph A["Viewer logged in as Alice"]
+        va["Second Life viewer<br/>(started with --leap)"]
+        ba["sl-leap-chat-tui bridge<br/>(LEAP plugin, a child<br/>process of the viewer)"]
+        va <-->|"LEAP over stdin/stdout<br/>(LLSD messages)"| ba
+    end
+    subgraph B["Viewer logged in as Bob"]
+        vb["Second Life viewer<br/>(started with --leap)"]
+        bb["sl-leap-chat-tui bridge"]
+        vb <-->|"LEAP"| bb
+    end
+    tui["sl-leap-chat-tui<br/>(TUI in your terminal,<br/>one tab per account)"]
+    ba <-->|"Unix socket alice.sock<br/>(JSON lines)"| tui
+    bb <-->|"bob.linden.sock"| tui
+```
+
+A LEAP plugin is a child process the viewer starts with `--leap "<command>"`.
+The viewer talks to it over the plugin's **stdin and stdout**, and copies its
+**stderr** into the viewer log. Since stdin/stdout are taken by the protocol,
+the plugin can't also draw a UI there. sl-leap-chat-tui is therefore split in two:
+
+- **`sl-leap-chat-tui bridge`**: the plugin the viewer starts. It speaks LEAP to the
+  viewer, keeps the open conversations and recent history, and serves them on
+  a Unix socket. It exits when the viewer quits.
+- **`sl-leap-chat-tui`**: the TUI. Run it in any terminal. It connects to the bridge's
+  socket, and reconnects by itself if the viewer restarts. You can quit and
+  reopen it at any time without restarting the viewer. A reconnecting TUI gets
+  the recent history again.
 
 ### Which viewers work
 
@@ -313,8 +511,9 @@ For each conversation docked there, it reads:
   poll, split on the `[time] Name: ` prefix the viewer puts before each one.
 
 Conversations appear in sl-leap-chat-tui when they're open in the viewer's
-Conversations window and disappear when they're closed. History already in a window when sl-leap-chat-tui first
-sees it is shown as backlog and doesn't count as unread.
+Conversations window and disappear when they're closed. History already in
+a window when sl-leap-chat-tui first sees it is loaded as earlier history and
+doesn't count as unread.
 
 **Sending.**
 
@@ -357,196 +556,6 @@ sees it is shown as backlog and doesn't count as unread.
 
 On a viewer with [the IMSessions API](#the-imsessions-api), none of this
 applies: `imapi` is used instead.
-
-### Checking that it's working
-
-The bridge writes to the viewer's log, with every line prefixed
-`LLLeap::rstderr : sl-leap-chat-tui:`. The log is in the viewer's log folder:
-
-| | Alchemy | Official viewer |
-|---|---|---|
-| Linux | `~/.local/state/alchemynext/Alchemy.log` | `~/.secondlife/logs/SecondLife.log` |
-| macOS | `~/Library/Application Support/AlchemyNext/logs/Alchemy.log` | `~/Library/Application Support/SecondLife/logs/SecondLife.log` |
-| Windows | `%APPDATA%\AlchemyNext\logs\Alchemy.log` | `%APPDATA%\SecondLife\logs\SecondLife.log` |
-
-To watch it on Linux or macOS (on Windows, open it in an editor that
-reloads, or use `Get-Content -Wait` in PowerShell):
-
-```sh
-tail -f ~/.local/state/alchemynext/Alchemy.log | grep -E 'LLLeap|sl-leap-chat-tui'
-```
-
-A working start looks like:
-
-```
-processing --leap "'/path/to/sl-leap-chat-tui bridge'"
-LLProcess::launch : Launched sl-leap-chat-tui (PID: 97137)
-sl-leap-chat-tui: using localchat
-sl-leap-chat-tui: using imapi
-sl-leap-chat-tui: logged in as Alice Resident; TUI socket /run/user/1000/sl-leap-chat-tui/alice.sock
-sl-leap-chat-tui: TUI connected (3 open conversations)
-```
-
-While you're logged in, the bridge's socket exists in the socket folder (see
-[Sockets and picking a viewer](#sockets-and-picking-a-viewer)), and the TUI
-header shows **● viewer**. If the bridge stops, the log shows
-`LLLeap::done : sl-leap-chat-tui: exited with code ...` with the reason just before
-it, and the socket is removed.
-
-A warning that the viewer `Failed to parse LLSD notation for control
-'LeapCommand'` is harmless: the viewer tries to read `--leap` as LLSD first,
-then uses it as a plain command line.
-
-### Troubleshooting
-
-- **TUI says "waiting for a logged-in viewer"**: no bridge socket exists yet.
-  It only appears once you're logged in. Check that the viewer was started
-  with `--leap`, and look for `logged in as …; TUI socket …` in the viewer's
-  log. That's also where the bridge's errors go.
-- **"another sl-leap-chat-tui bridge is already listening"**: another viewer is
-  already running the bridge on that socket. Use `--socket` (see above).
-- **Running `sl-leap-chat-tui bridge` by hand** refuses to start in a terminal. It only
-  works as a child of the viewer.
-- **No IMs show up**: look in the viewer log for `using imapi` or
-  `using uiscrape`, or for `no provider available (imapi: ...; uiscrape: ...)`
-  explaining what the viewer lacks. With `uiscrape`, IMs only appear once
-  they're docked in the viewer's Conversations window.
-
-## Features
-
-- Vertical tab list with collapsible groups. Tabs appear and disappear as
-  conversations open and close.
-- Unread counts on each tab, and a total on each collapsed group
-- Chat history that scrolls and wraps long lines. Emotes (`/me`) and
-  system/object messages are styled differently.
-- **Earlier history:** each conversation shows its last 10 messages of
-  history. Scrolling up past the top (`pgup`, `ctrl+u` or the mouse wheel)
-  shows 20 more at a time, keeping your place, until the start. The history is
-  held in memory, so this is instant. Where it comes from depends on the
-  interface: the complete chat logs with `imapi`, what's in the viewer's
-  window with `scrape`. Local Chat has none.
-- Chat bar at the bottom with a **Send** button, plus a connection indicator
-- **New conversations:** `ctrl+n`, or **+ New chat** at the bottom of the tab
-  list, opens a list of who you can start a conversation with. Type to filter,
-  then `enter` or click to start it; the new conversation is selected.
-  With `imapi` it lists friends (online first), groups and nearby people.
-  With `scrape` it lists groups and nearby people only: the viewer's People
-  window shows friends' names but not their IDs, and it starts an IM on a
-  double-click, which LEAP can't send. Group chats start with
-  `GroupChat.startGroupChat`. IMs start with `IMSessions.startIM`, or with
-  `scrape` through the viewer's `agent/<id>/im` link handler.
-
-## Settings
-
-**Settings** at the bottom of the tab list (or `ctrl+o`) opens the settings
-window. For now it has one setting, the **colour scheme**: Pink (the
-default), Ocean, Forest, Sunset, Monochrome, and Light background for
-terminals with a light background. Moving through the list previews each
-scheme on the whole screen; `enter` or a click keeps it, `esc` puts the old
-one back.
-
-Settings are saved as JSON in the usual per-user place:
-
-| OS | Settings file |
-|---|---|
-| Linux | `~/.config/sl-leap-chat-tui/config.json` (or under `$XDG_CONFIG_HOME`) |
-| macOS | `~/Library/Application Support/sl-leap-chat-tui/config.json` |
-| Windows | `%AppData%\sl-leap-chat-tui\config.json` |
-
-The file is only written when you change something. Keys a newer version
-added are kept when an older one saves it. A file that can't be read is
-ignored (with a warning) and replaced the next time you save.
-
-### Custom colours
-
-Picking a colour scheme writes **every colour** into the file, so you can edit
-them for a custom palette:
-
-```json
-{
-  "theme": "ocean",
-  "colors": {
-    "accent": "39",
-    "on_accent": "0",
-    "dim": "24",
-    "text": "153",
-    "time": "67",
-    "self": "51",
-    "system": "103",
-    "system_text": "146",
-    "online": "50",
-    "offline": "167",
-    "group": "74",
-    "cursor_bg": "236",
-    "button_dim": "67",
-    "button_bg": "236",
-    "jump": "45",
-    "authors": ["117", "81", "153", "111", "159", "75", "123", "189"]
-  }
-}
-```
-
-| Key | Used for |
-|---|---|
-| `accent` | titles, the selected tab, badges, focused borders, the Send button |
-| `on_accent` | text drawn on the accent colour |
-| `dim` | unfocused borders and hints |
-| `text` | conversation names in the tab list |
-| `time` | message times |
-| `self` | your own name in the chat |
-| `system`, `system_text` | "Second Life" and objects, and their messages |
-| `online`, `offline` | online/offline marks; `offline` also colours errors |
-| `group` | group headers in the tab list |
-| `cursor_bg` | the highlighted row |
-| `button_dim`, `button_bg` | a disabled button's text and background |
-| `jump` | the "↓ Latest" button |
-| `authors` | the colours people's names are picked from |
-
-Each colour is a terminal 256-colour code (`"0"`–`"255"`) or a hex colour
-(`"#ff8800"` or `"#f80"`). A colour you leave out comes from the scheme named
-in `theme`. Invalid values are ignored and listed in the settings window.
-A palette that doesn't match a built-in scheme shows there as **Custom (from
-file)**, ticked, and stays in use until you pick another scheme.
-
-## Keys
-
-| Where     | Key                     | Action                     |
-|-----------|-------------------------|----------------------------|
-| anywhere  | `tab` / `shift+tab`     | switch between list and chat bar |
-| anywhere  | `pgup` / `pgdn`, `ctrl+u` / `ctrl+d` | scroll chat (up past the top shows earlier history) |
-| anywhere  | `ctrl+pgdown`           | jump to the newest message |
-| anywhere  | `ctrl+n`                | start a new conversation   |
-| anywhere  | `ctrl+←` / `ctrl+→`     | previous / next account tab |
-| anywhere  | `ctrl+o`                | settings                   |
-| anywhere  | `ctrl+c`                | quit                       |
-| tab list  | `↑` `↓` / `k` `j`       | move between tabs          |
-| tab list  | `g` / `G`               | jump to top / bottom       |
-| tab list  | `enter` / `space`       | collapse or expand a group |
-| tab list  | `←` `→` / `h` `l`       | fold / unfold group        |
-| tab list  | `i` / `/`               | focus the chat bar         |
-| tab list  | `q`                     | quit                       |
-| chat bar  | `enter`                 | send                       |
-| chat bar  | `esc`                   | back to the tab list       |
-
-### Mouse
-
-- Click a tab to switch to it. The chat bar gets focus so you can type right away.
-- Click a group header to collapse or expand it.
-- Click a `↑ more` / `↓ more` hint to scroll the tab list.
-- Click the chat area or chat bar to focus the chat bar.
-- Click **Send** at the end of the chat bar to send, the same as `enter`.
-- Click **+ New chat** at the bottom of the tab list to start a conversation,
-  then click who with.
-- Click an account tab in the top row to switch accounts.
-- Click **Settings** at the bottom of the tab list to open the settings, then
-  click a colour scheme to use it.
-- When you've scrolled up so the newest message is out of view, a **↓ Latest**
-  button appears in the top right of the chat (**↓ 3 new** once new messages
-  arrive below). Click it, or press `ctrl+pgdown`, to jump back down.
-- The mouse wheel scrolls whichever pane the pointer is over.
-
-Because the app uses the mouse, to select text in the terminal you need to
-hold `shift` while dragging.
 
 ## Development
 

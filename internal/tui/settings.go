@@ -25,8 +25,8 @@ type settingsWin struct {
 	err      string
 }
 
-// UseTheme applies the named theme (the default if unknown).
-func UseTheme(name string) { applyTheme(ThemeByName(name)) }
+// useTheme applies the named theme (the default if unknown).
+func useTheme(name string) { applyTheme(ThemeByName(name)) }
 
 // WithSettings tells the model where its settings live: path is shown in the
 // settings window, save is called when a theme is chosen, and warnings

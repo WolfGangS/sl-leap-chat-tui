@@ -17,7 +17,6 @@ type viewer struct {
 	mu   sync.Mutex
 	subs map[string][]chan llsd.Map
 	apis map[string]map[string]bool // api → ops, from getAPI
-	n    int
 }
 
 func newViewer(lc *leap.Client) *viewer {
@@ -34,7 +33,6 @@ func (v *viewer) Post(pump string, data llsd.Map) error {
 
 func (v *viewer) Subscribe(ctx context.Context, pump string) (<-chan llsd.Map, error) {
 	v.mu.Lock()
-	v.n++
 	listener := "sl-leap-chat-tui." + v.lc.ReplyPump()
 	first := len(v.subs[pump]) == 0
 	ch := make(chan llsd.Map, 256)

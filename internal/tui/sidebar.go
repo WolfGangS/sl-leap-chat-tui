@@ -10,6 +10,31 @@ import (
 	"sl-leap-chat-tui/internal/chat"
 )
 
+// convTab is one conversation in the tab list.
+type convTab struct {
+	chat.Session
+	Messages []chat.Message
+	Unread   int
+	Hidden   int // the oldest Messages not shown yet (revealed by scrolling up)
+}
+
+// tabGroup is a collapsible set of tabs. A group with an empty Name is
+// "ungrouped": its tabs are shown at the top level with no header.
+type tabGroup struct {
+	Name      string
+	Collapsed bool
+	Tabs      []*convTab
+}
+
+// Unread returns the total unread count across the group's tabs.
+func (g *tabGroup) Unread() int {
+	n := 0
+	for _, t := range g.Tabs {
+		n += t.Unread
+	}
+	return n
+}
+
 // groupOrder fixes which sidebar group each session kind goes in, and the
 // order groups appear in. The empty name means "top level, no header".
 var groupOrder = []struct {
@@ -32,9 +57,9 @@ func (r row) isHeader() bool { return r.tab < 0 }
 
 // sidebar is the vertical, grouped tab list. Groups with no tabs are hidden.
 type sidebar struct {
-	groups []*chat.Group
+	groups []*tabGroup
 
-	active  *chat.Tab
+	active  *convTab
 	wantID  string // after a reset, re-select this tab when it reappears
 	cursor  int
 	offset  int
@@ -46,7 +71,7 @@ type sidebar struct {
 func newSidebar() sidebar {
 	s := sidebar{}
 	for _, g := range groupOrder {
-		s.groups = append(s.groups, &chat.Group{Name: g.name})
+		s.groups = append(s.groups, &tabGroup{Name: g.name})
 	}
 	return s
 }
@@ -66,7 +91,7 @@ func (s *sidebar) setSize(w, h int) {
 }
 
 // activeGroup returns the group containing the active tab.
-func (s *sidebar) activeGroup() *chat.Group {
+func (s *sidebar) activeGroup() *tabGroup {
 	for _, g := range s.groups {
 		if slices.Contains(g.Tabs, s.active) {
 			return g
@@ -75,7 +100,7 @@ func (s *sidebar) activeGroup() *chat.Group {
 	return nil
 }
 
-func (s *sidebar) tabByID(id string) *chat.Tab {
+func (s *sidebar) tabByID(id string) *convTab {
 	for _, g := range s.groups {
 		for _, t := range g.Tabs {
 			if t.ID == id {
@@ -101,8 +126,8 @@ func (s *sidebar) selectID(id string) bool {
 	return true
 }
 
-func (s *sidebar) allTabs() []*chat.Tab {
-	var ts []*chat.Tab
+func (s *sidebar) allTabs() []*convTab {
+	var ts []*convTab
 	for _, g := range s.groups {
 		ts = append(ts, g.Tabs...)
 	}
@@ -125,13 +150,13 @@ func (s *sidebar) reset() {
 }
 
 // addTab adds a tab for a session, or returns the existing one.
-func (s *sidebar) addTab(sess chat.Session) *chat.Tab {
+func (s *sidebar) addTab(sess chat.Session) *convTab {
 	if t := s.tabByID(sess.ID); t != nil {
 		t.Session = sess // the name may have changed
 		return t
 	}
 	key := s.cursorKey()
-	t := &chat.Tab{Session: sess}
+	t := &convTab{Session: sess}
 	g := s.groups[groupIndex(sess.Kind)]
 	g.Tabs = append(g.Tabs, t)
 	if s.active == nil || sess.ID == s.wantID {
@@ -165,7 +190,7 @@ func (s *sidebar) removeTab(id string) {
 		key = cursorKey{tab: s.active}
 	}
 	for _, g := range s.groups {
-		g.Tabs = slices.DeleteFunc(g.Tabs, func(x *chat.Tab) bool { return x == t })
+		g.Tabs = slices.DeleteFunc(g.Tabs, func(x *convTab) bool { return x == t })
 	}
 	if key.tab == t {
 		key = cursorKey{tab: s.active}
@@ -177,7 +202,7 @@ func (s *sidebar) removeTab(id string) {
 // so the cursor stays put when rows are added or removed above it.
 type cursorKey struct {
 	group int // header row, when tab is nil and group >= 0
-	tab   *chat.Tab
+	tab   *convTab
 }
 
 func (s *sidebar) cursorKey() cursorKey {
@@ -229,7 +254,7 @@ func (s *sidebar) rows() []row {
 	return rs
 }
 
-func (s *sidebar) tabAt(r row) *chat.Tab {
+func (s *sidebar) tabAt(r row) *convTab {
 	if r.isHeader() {
 		return nil
 	}

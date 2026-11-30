@@ -52,7 +52,6 @@ type Client struct {
 
 	replyPump   string
 	commandPump string
-	features    llsd.Map
 
 	mu      sync.Mutex
 	nextID  int
@@ -82,7 +81,6 @@ func Connect(r io.Reader, w io.Writer) (*Client, error) {
 	data, _ := ev.Data.(llsd.Map)
 	c.replyPump = ev.Pump
 	c.commandPump = llsd.String(data, "command")
-	c.features, _ = data["features"].(llsd.Map)
 	if c.replyPump == "" || c.commandPump == "" {
 		return nil, fmt.Errorf("leap: malformed initial message on pump %q (is this really the viewer?)", ev.Pump)
 	}
@@ -95,9 +93,6 @@ func (c *Client) ReplyPump() string { return c.replyPump }
 // CommandPump is the name of the pump offering LEAP operations (listen,
 // getAPI, ...).
 func (c *Client) CommandPump() string { return c.commandPump }
-
-// Features returns the LEAP protocol features the viewer advertised.
-func (c *Client) Features() llsd.Map { return c.features }
 
 // Events delivers everything from the viewer that is not a reply to a
 // Request. It is closed when Run returns.

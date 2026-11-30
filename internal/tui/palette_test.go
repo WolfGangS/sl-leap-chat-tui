@@ -46,7 +46,7 @@ func TestCustomPalette(t *testing.T) {
 }
 
 func TestUseSettings(t *testing.T) {
-	defer UseTheme("")
+	defer useTheme("")
 	if p := UseSettings(settings.Settings{Theme: "sunset"}); p != nil || theme.Name != "sunset" {
 		t.Fatalf("named theme: %s %v", theme.Name, p)
 	}
@@ -59,11 +59,11 @@ func TestUseSettings(t *testing.T) {
 // Picking a theme writes every colour to the file, and the file then
 // brings it back; a hand edit to it shows as Custom.
 func TestThemeThroughTheFile(t *testing.T) {
-	defer UseTheme("")
+	defer useTheme("")
 	path := filepath.Join(t.TempDir(), "config.json")
 	cfg, _ := settings.Load(path)
 	UseSettings(cfg)
-	m := update(t, New(Backend{}), tea.WindowSizeMsg{Width: 90, Height: 24})
+	m := update(t, newSingle(Backend{}), tea.WindowSizeMsg{Width: 90, Height: 24})
 	m = m.WithSettings(path, func(name string, p settings.Palette) error {
 		cfg.Theme, cfg.Colors = name, &p
 		return settings.Save(path, cfg)
@@ -81,7 +81,7 @@ func TestThemeThroughTheFile(t *testing.T) {
 	settings.Save(path, loaded)
 	reloaded, _ := settings.Load(path)
 	UseSettings(reloaded)
-	m = update(t, New(Backend{}), tea.WindowSizeMsg{Width: 90, Height: 24}, tea.KeyMsg{Type: tea.KeyCtrlO})
+	m = update(t, newSingle(Backend{}), tea.WindowSizeMsg{Width: 90, Height: 24}, tea.KeyMsg{Type: tea.KeyCtrlO})
 	v := ansi.Strip(m.View())
 	if !strings.Contains(v, "✓ Custom (from file)") || m.settings.cursor != 0 {
 		t.Fatalf("custom entry missing:\n%s", v)
@@ -94,9 +94,9 @@ func TestThemeThroughTheFile(t *testing.T) {
 
 // Invalid colours in the file are shown in the settings window.
 func TestSettingsShowsColourWarnings(t *testing.T) {
-	defer UseTheme("")
+	defer useTheme("")
 	warnings := UseSettings(settings.Settings{Colors: &settings.Palette{Accent: "pinkish"}})
-	m := update(t, New(Backend{}).WithSettings("/x", nil, warnings...), tea.WindowSizeMsg{Width: 120, Height: 30}, tea.KeyMsg{Type: tea.KeyCtrlO})
+	m := update(t, newSingle(Backend{}).WithSettings("/x", nil, warnings...), tea.WindowSizeMsg{Width: 120, Height: 30}, tea.KeyMsg{Type: tea.KeyCtrlO})
 	if v := ansi.Strip(m.View()); !strings.Contains(v, `accent: "pinkish"`) {
 		t.Fatalf("warning not shown:\n%s", v)
 	}

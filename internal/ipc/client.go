@@ -112,7 +112,7 @@ func (c *Client) handle(f Frame) {
 		c.emit(chat.SessionClosed{ID: f.SessionID})
 	case TypeMessage:
 		if f.Message != nil {
-			c.emit(chat.MessageReceived{SessionID: f.SessionID, Message: *f.Message, Backlog: f.Backlog})
+			c.emit(chat.MessageReceived{SessionID: f.SessionID, Message: *f.Message})
 		}
 	case TypeHistory:
 		c.emit(chat.HistoryLoaded{SessionID: f.SessionID, Messages: f.Messages})

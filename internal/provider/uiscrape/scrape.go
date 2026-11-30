@@ -17,8 +17,8 @@
 //     box, and only then presses Enter. This moves keyboard focus in the
 //     viewer, and can be turned off (Config.UISend).
 //
-// A viewer with a proper IM API should get its own provider, listed ahead
-// of this one in the bridge's slot, so this is only used as a fallback.
+// Viewers with the IMSessions API use the imapi provider instead; the bridge
+// lists it first, so this is only the fallback.
 package uiscrape
 
 import (
@@ -239,7 +239,8 @@ func (p *Provider) poll(ctx context.Context) {
 	}
 }
 
-// message converts a parsed history entry. live is false for backlog.
+// message converts a parsed history entry. live is false for history that
+// was already in the window when the session was first seen.
 func (p *Provider) message(m parsedMsg, live bool) chat.Message {
 	id := p.host.Identity()
 	msg := chat.Message{Author: m.Author, Text: m.Text, Time: m.Time}
