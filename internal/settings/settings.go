@@ -28,6 +28,10 @@ type Settings struct {
 	// edited by hand for a custom palette. Colours left out come from Theme.
 	Colors *Palette `json:"colors,omitempty"`
 
+	// Modules says which modules are enabled, by name (e.g. "chatlog").
+	// Modules not listed are off.
+	Modules map[string]bool `json:"modules,omitempty"`
+
 	// other holds keys this version doesn't know, to write them back as is.
 	other map[string]json.RawMessage
 }
@@ -54,15 +58,24 @@ type Palette struct {
 }
 
 // known lists the JSON keys Settings handles itself.
-var known = []string{"theme", "colors"}
+var known = []string{"theme", "colors", "modules"}
 
-// Path is where the settings file lives.
-func Path() (string, error) {
+// Dir is the folder the settings file is in.
+func Dir() (string, error) {
 	dir, err := os.UserConfigDir()
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(dir, "sl-leap-chat-tui", "config.json"), nil
+	return filepath.Join(dir, "sl-leap-chat-tui"), nil
+}
+
+// Path is where the settings file lives.
+func Path() (string, error) {
+	dir, err := Dir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, "config.json"), nil
 }
 
 // Load reads the settings file at path. A missing file gives the defaults.

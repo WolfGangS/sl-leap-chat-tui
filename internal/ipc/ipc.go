@@ -57,6 +57,7 @@ type Frame struct {
 	// hello: the logged-in account, e.g. "Alice Resident", if known.
 	Account     string `json:"account,omitempty"`
 	DisplayName string `json:"display_name,omitempty"`
+	AgentID     string `json:"agent_id,omitempty"`
 }
 
 // MaxFrame is the longest line either side will accept. A history frame

@@ -49,7 +49,7 @@ var Themes = []Theme{
 		Name: "forest", Title: "Forest",
 		Accent: "114", OnAccent: "0", Dim: "22", Text: "194", Time: "65", Self: "156",
 		System: "108", SystemText: "151", Online: "120", Offline: "173", Group: "71",
-		CursorBg: "235", ButtonDim: "65", ButtonBg: "235", Jump: "150",
+		CursorBg: "22", ButtonDim: "65", ButtonBg: "22", Jump: "150",
 		Authors: []lipgloss.Color{"113", "150", "186", "108", "149", "107", "192", "143"},
 	},
 	{

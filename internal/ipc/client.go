@@ -101,6 +101,7 @@ func (c *Client) handle(f Frame) {
 		if f.Account != "" {
 			detail = "connected to the viewer, logged in as " + f.Account
 		}
+		c.emit(chat.AccountInfo{Account: f.Account, DisplayName: f.DisplayName, AgentID: f.AgentID})
 		c.emit(chat.Status{Connected: true, Detail: detail})
 	case TypeReset:
 		c.emit(chat.Reset{})
@@ -125,7 +126,7 @@ func (c *Client) handle(f Frame) {
 	case TypeError:
 		c.emit(chat.MessageReceived{SessionID: f.SessionID, Message: chat.Message{
 			Author: "sl-leap-chat-tui", Text: "⚠ " + f.Error, Time: time.Now(), System: true,
-		}})
+		}, Notice: true})
 	}
 }
 

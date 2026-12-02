@@ -79,3 +79,20 @@ func TestPaletteIsStoredAsIndividualColours(t *testing.T) {
 		t.Fatalf("loaded %+v", s.Colors)
 	}
 }
+
+func TestModulesRoundTrip(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	if err := Save(path, Settings{Modules: map[string]bool{"chatlog": true}}); err != nil {
+		t.Fatal(err)
+	}
+	data, _ := os.ReadFile(path)
+	var raw map[string]any
+	json.Unmarshal(data, &raw)
+	if m, _ := raw["modules"].(map[string]any); m["chatlog"] != true {
+		t.Fatalf("file:\n%s", data)
+	}
+	s, err := Load(path)
+	if err != nil || !s.Modules["chatlog"] || s.Modules["other"] {
+		t.Fatalf("Load = %+v, %v", s, err)
+	}
+}

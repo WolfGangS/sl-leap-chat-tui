@@ -148,7 +148,7 @@ func (m Model) chatBody() string {
 func (m Model) helpLine() string {
 	var h string
 	if m.settings.open {
-		h = "↑↓ preview • enter save • esc cancel"
+		h = "↑↓ move • enter choose scheme / toggle module • esc close"
 	} else if m.picker.open {
 		h = "type to filter • ↑↓ select • enter start • esc cancel"
 	} else if m.focus == focusSidebar {

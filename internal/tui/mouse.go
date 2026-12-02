@@ -60,8 +60,8 @@ func (m Model) handleMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 
 	case m.settings.open && m.chatRect().contains(msg.X, msg.Y):
 		// The body starts below the pane's border, title and rule.
-		if i, ok := m.themeAt(msg.Y - m.chatRect().y - 3); ok && isClick {
-			m.chooseTheme(i)
+		if i, ok := m.settingsItemAt(msg.Y - m.chatRect().y - 3); ok && isClick {
+			m.activateSettings(i)
 		}
 
 	case m.picker.open && m.chatRect().contains(msg.X, msg.Y):

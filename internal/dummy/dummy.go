@@ -34,13 +34,13 @@ var lines = []string{
 
 var sessions = []chat.Session{
 	{ID: chat.LocalSessionID, Name: "Local Chat", Kind: chat.KindLocal},
-	{ID: "im-alice", Name: "Alice Resident", Kind: chat.KindIM},
-	{ID: "im-carol", Name: "Carol Starbrook", Kind: chat.KindIM},
-	{ID: "im-hiro", Name: "Hiro Nakamura", Kind: chat.KindIM},
-	{ID: "grp-builders", Name: "Builders Guild", Kind: chat.KindGroup},
-	{ID: "grp-scripters", Name: "Scripters Anonymous", Kind: chat.KindGroup},
-	{ID: "grp-sandbox", Name: "Sandbox Regulars", Kind: chat.KindGroup},
-	{ID: "conf-1", Name: "Alice, Bob, Eve", Kind: chat.KindConference},
+	{ID: "im-alice", Name: "Alice Resident", Kind: chat.KindIM, TargetID: "a11ce000-0000-4000-8000-000000000001"},
+	{ID: "im-carol", Name: "Carol Starbrook", Kind: chat.KindIM, TargetID: "ca201000-0000-4000-8000-000000000002"},
+	{ID: "im-hiro", Name: "Hiro Nakamura", Kind: chat.KindIM, TargetID: "41200000-0000-4000-8000-000000000003"},
+	{ID: "grp-builders", Name: "Builders Guild", Kind: chat.KindGroup, TargetID: "b0000000-0000-4000-8000-000000000001"},
+	{ID: "grp-scripters", Name: "Scripters Anonymous", Kind: chat.KindGroup, TargetID: "b0000000-0000-4000-8000-000000000002"},
+	{ID: "grp-sandbox", Name: "Sandbox Regulars", Kind: chat.KindGroup, TargetID: "b0000000-0000-4000-8000-000000000003"},
+	{ID: "conf-1", Name: "Alice, Bob, Eve", Kind: chat.KindConference, TargetID: "c0000000-0000-4000-8000-000000000001"},
 }
 
 // Backend simulates a viewer with a few open conversations.

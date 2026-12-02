@@ -8,7 +8,9 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
+	"sl-leap-chat-tui/internal/chat"
 	"sl-leap-chat-tui/internal/dummy"
+	"sl-leap-chat-tui/internal/events"
 	"sl-leap-chat-tui/internal/ipc"
 	"sl-leap-chat-tui/internal/tui"
 )
@@ -23,7 +25,7 @@ const goneAfter = 2
 
 // runAccounts keeps the UI's account tabs in step with the running
 // bridges: one connection per bridge found in dir, or just fixed if set.
-func runAccounts(ctx context.Context, p *tea.Program, dir, fixed string) {
+func runAccounts(ctx context.Context, p *tea.Program, bus *events.Bus, dir, fixed string) {
 	type entry struct {
 		cancel  context.CancelFunc
 		label   string
@@ -60,7 +62,7 @@ func runAccounts(ctx context.Context, p *tea.Program, dir, fixed string) {
 			}
 			cctx, cancel := context.WithCancel(ctx)
 			id := b.Path
-			c := ipc.NewClient(id, func(v any) { p.Send(tui.FromBridge{ID: id, Msg: v}) })
+			c := ipc.NewClient(id, feedAccount(p, bus, id))
 			known[id] = &entry{cancel: cancel, label: label}
 			p.Send(tui.BridgeAdded{ID: id, Label: label, Backend: tui.Backend{
 				Send: c.Send, RequestContacts: c.RequestContacts, StartChat: c.StartChat,
@@ -86,13 +88,31 @@ func runAccounts(ctx context.Context, p *tea.Program, dir, fixed string) {
 }
 
 // runDemo feeds the UI two fake accounts, to try it without a viewer.
-func runDemo(ctx context.Context, p *tea.Program) {
-	for _, name := range []string{"Ally (Alice Resident)", "Bob Linden"} {
+func runDemo(ctx context.Context, p *tea.Program, bus *events.Bus) {
+	demo := []chat.AccountInfo{
+		{Account: "Alice Resident", DisplayName: "Ally", AgentID: "a11ce000-0000-4000-8000-00000000000a", Demo: true},
+		{Account: "Bob Linden", AgentID: "b0b00000-0000-4000-8000-00000000000b", Demo: true},
+	}
+	for _, acct := range demo {
+		name := ipc.Bridge{Account: acct.Account, DisplayName: acct.DisplayName}.Label()
 		id := "demo:" + name
-		b := dummy.New(func(v any) { p.Send(tui.FromBridge{ID: id, Msg: v}) })
+		emit := feedAccount(p, bus, id)
+		emit(acct)
+		b := dummy.New(emit)
 		p.Send(tui.BridgeAdded{ID: id, Label: name, Backend: tui.Backend{
 			Send: b.Send, RequestContacts: b.RequestContacts, StartChat: b.StartChat,
 		}})
 		go b.Run(ctx)
+	}
+}
+
+// feedAccount returns the function an account's backend passes its chat.*
+// events to: they go to the UI, and to a tracker that publishes module
+// events on bus.
+func feedAccount(p *tea.Program, bus *events.Bus, id string) func(any) {
+	tr := events.NewTracker(bus, id)
+	return func(v any) {
+		tr.Observe(v)
+		p.Send(tui.FromBridge{ID: id, Msg: v})
 	}
 }

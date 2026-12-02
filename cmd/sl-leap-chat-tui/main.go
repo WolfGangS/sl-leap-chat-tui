@@ -12,13 +12,16 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/term"
 
 	"sl-leap-chat-tui/internal/bridge"
+	"sl-leap-chat-tui/internal/events"
 	"sl-leap-chat-tui/internal/ipc"
+	"sl-leap-chat-tui/internal/modules"
 	"sl-leap-chat-tui/internal/provider"
 	"sl-leap-chat-tui/internal/provider/imapi"
 	"sl-leap-chat-tui/internal/provider/localchat"
@@ -94,15 +97,15 @@ func main() {
 	case "bridge":
 		err = runBridge(*socket, bridgeSlots(noScrape, scrape))
 	case "demo":
-		err = runTUI("", func(ctx context.Context, p *tea.Program) { runDemo(ctx, p) })
+		err = runTUI("", func(ctx context.Context, p *tea.Program, bus *events.Bus) { runDemo(ctx, p, bus) })
 	default:
 		dir := ipc.SocketDir()
 		waiting := fmt.Sprintf("Waiting for a logged-in viewer running the sl-leap-chat-tui bridge (looking in %s).", dir)
 		if *socket != "" {
 			waiting = "Connecting to " + *socket + "…"
 		}
-		err = runTUI(waiting, func(ctx context.Context, p *tea.Program) {
-			runAccounts(ctx, p, dir, *socket)
+		err = runTUI(waiting, func(ctx context.Context, p *tea.Program, bus *events.Bus) {
+			runAccounts(ctx, p, bus, dir, *socket)
 		})
 	}
 	if err != nil {
@@ -140,14 +143,18 @@ func runBridge(socket string, slots [][]provider.Provider) error {
 }
 
 // runTUI runs the UI. feed connects it to its backends (it gets the
-// program to send events to) and runs until ctx is cancelled.
-func runTUI(waiting string, feed func(context.Context, *tea.Program)) error {
+// program to send UI events to, and the bus for module events) and runs
+// until ctx is cancelled. The modules enabled in the settings run alongside.
+func runTUI(waiting string, feed func(context.Context, *tea.Program, *events.Bus)) error {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
+	bus := events.NewBus()
 	m := tui.NewMulti(waiting)
-	if path, err := settings.Path(); err == nil {
-		cfg, err := settings.Load(path)
-		if err != nil {
+
+	var cfg settings.Settings
+	path, err := settings.Path()
+	if err == nil {
+		if cfg, err = settings.Load(path); err != nil {
 			// A broken file shouldn't stop the app; it's replaced on save.
 			fmt.Fprintf(os.Stderr, "sl-leap-chat-tui: ignoring settings: %v\n", err)
 		}
@@ -156,9 +163,58 @@ func runTUI(waiting string, feed func(context.Context, *tea.Program)) error {
 			cfg.Theme, cfg.Colors = name, &colours
 			return settings.Save(path, cfg)
 		}, warnings...)
+	} else {
+		path = ""
 	}
-	p := tea.NewProgram(m, tea.WithAltScreen(), tea.WithMouseCellMotion())
-	go feed(ctx, p)
-	_, err := p.Run()
+
+	// Module errors are shown in the settings window, and printed once the
+	// screen is back to normal.
+	var p *tea.Program
+	var errs []error
+	var errMu sync.Mutex
+	defs := modules.Available()
+	mgr := modules.NewManager(ctx, bus, defs, func(name string, err error) {
+		errMu.Lock()
+		errs = append(errs, fmt.Errorf("module %s: %w", name, err))
+		errMu.Unlock()
+		p.Send(tui.ModuleFailed{Name: name, Err: err})
+	})
+	var opts []tui.ModuleOption
+	for _, d := range defs {
+		on := cfg.Modules[d.Name]
+		opts = append(opts, tui.ModuleOption{Name: d.Name, Title: d.Title, Description: d.Description, Enabled: on})
+	}
+	m = m.WithModules(opts, func(name string, on bool) error {
+		if path != "" {
+			was, had := cfg.Modules[name]
+			if cfg.Modules == nil {
+				cfg.Modules = map[string]bool{}
+			}
+			cfg.Modules[name] = on
+			if err := settings.Save(path, cfg); err != nil {
+				if had {
+					cfg.Modules[name] = was
+				} else {
+					delete(cfg.Modules, name)
+				}
+				return err
+			}
+		}
+		return mgr.SetEnabled(name, on)
+	})
+
+	p = tea.NewProgram(m, tea.WithAltScreen(), tea.WithMouseCellMotion())
+	for _, d := range defs {
+		if cfg.Modules[d.Name] {
+			mgr.SetEnabled(d.Name, true)
+		}
+	}
+	go feed(ctx, p, bus)
+	_, err = p.Run()
+	cancel()
+	mgr.Wait()
+	for _, e := range errs {
+		fmt.Fprintln(os.Stderr, "sl-leap-chat-tui:", e)
+	}
 	return err
 }

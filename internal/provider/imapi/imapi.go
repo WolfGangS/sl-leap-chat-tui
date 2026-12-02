@@ -152,7 +152,7 @@ func (p *Provider) open1(ctx context.Context, s llsd.Map, seen map[string]time.T
 	if id == "" || !ok {
 		return
 	}
-	p.host.OpenSession(chat.Session{ID: sessionID(id), Name: llsd.String(s, "name"), Kind: kind})
+	p.host.OpenSession(chat.Session{ID: sessionID(id), Name: llsd.String(s, "name"), Kind: kind, TargetID: targetID(id, kind, s)})
 	if p.open[id] {
 		return
 	}
@@ -212,6 +212,19 @@ func (p *Provider) close1(id string) {
 	}
 	delete(p.open, id)
 	p.host.CloseSession(sessionID(id))
+}
+
+// targetID is who a session's messages go to: the other person for an IM
+// (other_participant_id), otherwise the session itself (a group chat's
+// session ID is the group's ID).
+func targetID(id string, kind chat.Kind, s llsd.Map) string {
+	if kind == chat.KindIM {
+		if other := llsd.String(s, "other_participant_id"); other != (llsd.UUID{}).String() {
+			return other
+		}
+		return ""
+	}
+	return id
 }
 
 var kinds = map[string]chat.Kind{"im": chat.KindIM, "group": chat.KindGroup, "conference": chat.KindConference}

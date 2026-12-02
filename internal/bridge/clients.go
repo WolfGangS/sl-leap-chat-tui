@@ -162,7 +162,8 @@ func (b *Bridge) hello() ipc.Frame {
 }
 
 func (b *Bridge) helloLocked() ipc.Frame {
-	return ipc.Frame{Type: ipc.TypeHello, Version: ipc.Version, Account: b.account, DisplayName: b.display}
+	return ipc.Frame{Type: ipc.TypeHello, Version: ipc.Version, Account: b.account, DisplayName: b.display,
+		AgentID: b.identity.ID()}
 }
 
 func (b *Bridge) readClient(ctx context.Context, c *client, sc *bufio.Scanner) {

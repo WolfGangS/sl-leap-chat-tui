@@ -222,6 +222,12 @@ func TestSessionsAndTranscript(t *testing.T) {
 	if s := h.open[sessionID(sessGrp.String())]; s.Kind != chat.KindGroup || s.Name != "Builders Guild" {
 		t.Fatalf("group session = %+v", s)
 	}
+	if s := h.open[sessionID(sessGrp.String())]; s.TargetID != sessGrp.String() {
+		t.Errorf("group target = %q, want the group's ID %s", s.TargetID, sessGrp)
+	}
+	if s := h.open[sessionID(sessIM.String())]; s.TargetID != alice.String() {
+		t.Errorf("IM target = %q, want the other participant %s", s.TargetID, alice)
+	}
 	m := h.msgs[sessionID(sessIM.String())]
 	if !m[0].backlog || m[0].Text != "from last year" || m[0].System || m[0].Self || m[0].Time.Year() != 2025 {
 		t.Fatalf("oldest message = %+v", m[0])

@@ -183,11 +183,15 @@ handy for working on the UI.
 ## Settings
 
 **Settings** at the bottom of the tab list (or `ctrl+o`) opens the settings
-window. For now it has one setting, the **colour scheme**: Pink (the
-default), Ocean, Forest, Sunset, Monochrome, and Light background for
-terminals with a light background. Moving through the list previews each
-scheme on the whole screen; `enter` or a click keeps it, `esc` puts the old
-one back.
+window. It has two lists:
+
+- The **colour scheme**: Pink (the default), Ocean, Forest, Sunset,
+  Monochrome, and Light background for terminals with a light background.
+  Moving through the list previews each scheme on the whole screen; `enter`
+  or a click keeps it, `esc` puts the old one back.
+- **Modules**, each with a checkbox. `enter`, `space` or a click turns one on
+  or off straight away. A module that stops with an error is unticked, with
+  the reason shown under it. See [Modules](#modules).
 
 Settings are saved as JSON in the usual per-user place:
 
@@ -196,6 +200,8 @@ Settings are saved as JSON in the usual per-user place:
 | Linux | `~/.config/sl-leap-chat-tui/config.json` (or under `$XDG_CONFIG_HOME`) |
 | macOS | `~/Library/Application Support/sl-leap-chat-tui/config.json` |
 | Windows | `%AppData%\sl-leap-chat-tui\config.json` |
+
+The enabled modules are saved as `"modules": {"chatlog": true}`.
 
 The file is only written when you change something. Keys a newer version
 added are kept when an older one saves it. A file that can't be read is
@@ -251,6 +257,50 @@ Each colour is a terminal 256-colour code (`"0"`–`"255"`) or a hex colour
 in `theme`. Invalid values are ignored and listed in the settings window.
 A palette that doesn't match a built-in scheme shows there as **Custom (from
 file)**, ticked, and stays in use until you pick another scheme.
+
+## Modules
+
+Modules run inside the TUI alongside the chat and react to it. They're off
+until you tick them in the settings window.
+
+### Chat log
+
+Writes every message from then on to a log file per account, named after
+it (`Alice Resident.log`), in:
+
+| OS | Chat log folder |
+|---|---|
+| Linux | `~/.local/share/sl-leap-chat-tui` (or under `$XDG_DATA_HOME`) |
+| macOS | `~/Library/Application Support/sl-leap-chat-tui/Chat Logs` |
+| Windows | `%AppData%\sl-leap-chat-tui\Chat Logs` |
+
+One line per message, saying where it was said:
+
+```
+[2026-12-01 18:04:05] [Local] Bob Linden: hi all
+[2026-12-01 18:04:09] [IM Carol Starbrook] Carol Starbrook: are you coming?
+[2026-12-01 18:04:12] [Group Builders Guild] Finn Holloway waves
+```
+
+History loaded when a conversation opens isn't logged (the viewer keeps
+its own logs of that), only what arrives while the TUI is running. If the
+viewer can't say which account is logged in, the file is named after its
+UUID. The demo's accounts log to `… (demo).log`.
+
+### Event log
+
+Writes every [event](#events-and-modules) from all accounts to
+`event.log.jsonl`, one JSON object per line, for scripts and debugging:
+
+| OS | Event log |
+|---|---|
+| Linux | `~/.local/share/sl-leap-chat-tui/event.log.jsonl` (with the chat logs) |
+| macOS | `~/Library/Application Support/sl-leap-chat-tui/event.log.jsonl` (with the settings) |
+| Windows | `%AppData%\sl-leap-chat-tui\event.log.jsonl` (with the settings) |
+
+Each line is the event as described in [Events and
+modules](#events-and-modules), with `"event"` saying which kind it is
+(`"message"` for now). The file grows until you delete it.
 
 ## Keys
 
@@ -571,6 +621,72 @@ go test ./...                  # tests
 `internal/bridge` has an end-to-end test where a fake viewer speaks real LEAP
 framing to the bridge and a real TUI client connects over the socket.
 
+### Events and modules
+
+The TUI (not the bridge) publishes what happens in its accounts on an event
+bus (`internal/events`), so [modules](#modules) can react to it, for
+example to forward chat to a Discord or Telegram bot. A module implements
+`events.Module` and is listed in `Available()` in `internal/modules`, which
+puts a checkbox for it in the settings window.
+[`internal/modules/chatlog`](internal/modules/chatlog) is a complete example.
+A module runs while it's enabled: `Run` is cancelled when it's turned off
+or the TUI quits. It subscribes with `bus.Subscribe(ctx, 0)`:
+
+```go
+func (m *Forwarder) Run(ctx context.Context, bus *events.Bus) error {
+	sub := bus.Subscribe(ctx, 0)
+	for e := range sub.C {
+		if msg, ok := e.(events.Message); ok {
+			// msg.Type, msg.From, msg.To, msg.Message, ...
+		}
+	}
+	return ctx.Err()
+}
+```
+
+Publishing never blocks the UI. A subscriber more than its buffer behind
+(256 events by default) misses events, which `sub.Dropped()` counts.
+
+Each new message (received, or sent by the account) is an `events.Message`.
+History loaded when a conversation opens or the TUI connects doesn't produce
+events. As JSON (which is how the [event log](#event-log) writes it):
+
+```json
+{
+  "event": "message",
+  "account": {"id": "/run/user/1000/sl-leap-chat-tui/alice.sock", "uuid": "…", "name": "Alice Resident"},
+  "type": "im",
+  "session_id": "im:…",
+  "from": {"uuid": "…", "name": "Carol Starbrook"},
+  "to": {"uuid": "…", "name": "Alice Resident"},
+  "message": "hi",
+  "time": "2026-12-01T18:04:05+01:00"
+}
+```
+
+`type` is `local`, `im`, `group` or `conference`. `to` depends on it:
+
+| `type` | `to` |
+|---|---|
+| `local` | nobody: `uuid` is the null key, `name` is empty |
+| `im` | the other person, or the account itself for incoming messages |
+| `group` | the group |
+| `conference` | the conference session |
+
+`self`, `emote` (the `/me` is removed from `message`) and `system` (from the
+viewer, the region or an object) are set when they apply. Some UUIDs can be
+empty:
+
+- **uiscrape** doesn't know any session's UUID, so `to` has only a name for
+  IMs you send and for groups and conferences, and `from.uuid` is empty in
+  IMs, groups and conferences except on the account's own messages.
+- The **account's UUID** comes from `LLAgent.getID` (viewers from 2025 on)
+  when the TUI connects. Without it, `account.uuid` is empty, and so is the
+  UUID of the account in `from` and `to`.
+
+`sl-leap-chat-tui demo` publishes events too, with made-up UUIDs, for
+trying out a module without a viewer.
+
 ### CI and releases
 
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) checks formatting,
@@ -611,6 +727,10 @@ SL_LEAP_CHAT_TUI_LLSDCHECK=$PWD/llsdcheck go test ./internal/llsd/
 cmd/sl-leap-chat-tui/       entry point: TUI, bridge and demo subcommands, provider slots
 internal/chat/     sessions, messages, and the events backends send to the UI
 internal/tui/      Bubble Tea model, sidebar, styles
+internal/events/   the TUI's event bus and message events, for modules
+internal/modules/  the module list, and starting/stopping enabled modules
+  chatlog/         the chat log module
+  eventlog/        the event log module (JSON lines)
 internal/bridge/   the LEAP plugin: runs providers, serves TUIs on the socket
 internal/provider/ provider interfaces (Provider, Host, Viewer) and Identity
   localchat/       Local Chat via LLChat / LLChatBar

@@ -76,6 +76,8 @@ type Model struct {
 	settingsPath     string
 	saveTheme        SaveThemeFunc
 	settingsWarnings []string
+	modules          []ModuleOption
+	toggleModule     ToggleModuleFunc
 }
 
 // NewMulti creates a UI with no accounts yet; they come and go with
@@ -120,6 +122,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case FromBridge:
 		m.fromBridge(msg)
+		return m, nil
+	case ModuleFailed:
+		m.moduleFailed(msg)
 		return m, nil
 
 	case tea.MouseMsg:
